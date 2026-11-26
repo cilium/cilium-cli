@@ -39,8 +39,21 @@ inputs:
       inside a container.
   kubeconfig:
     description: >
-      Kubeconfig to be used by cilium-cli in docker
+      Kubeconfig to be used by cilium-cli in docker, mounted read-only
     default: '~/.kube/config'
+  read-only-paths:
+    description: >
+      Top-level names or globs in the working directory, separated by spaces
+      or newlines, that the cilium-cli container can read. Nothing else from
+      the runner is visible to it.
+    default: 'untrusted install CODEOWNERS TESTOWNERS *.yaml'
+  output-files:
+    description: >
+      Globs of the files that cilium-cli writes, relative to its working
+      directory and separated by spaces or newlines, which are moved back to
+      the caller's working directory after each run. Only regular files are
+      moved, and a glob can name at most one directory level.
+    default: 'cilium-sysdump-*.zip features-tested-*.json feature-status.md cilium-junits/*.xml'
 runs:
   using: "composite"
   steps:
@@ -135,17 +148,38 @@ runs:
     - name: Set up Cilium CLI to be executed inside a container
       if: ${{ steps.target.outputs.image != '' && inputs.image-tag != '' }}
       shell: bash
+      env:
+        IMAGE: ${{ inputs.image-repo }}:${{ inputs.image-tag }}
+        KUBECONFIG_PATH: ${{ inputs.kubeconfig }}
+        READ_ONLY_PATHS: ${{ inputs.read-only-paths }}
+        OUTPUT_FILES: ${{ inputs.output-files }}
+        TARGET: ${{ inputs.binary-dir }}/${{ inputs.binary-name }}
       run: |
-        until docker pull ${{ inputs.image-repo }}:${{ inputs.image-tag }} &> /dev/null
+        until docker pull "${IMAGE}" &> /dev/null
         do
-          echo "Waiting for ${{ inputs.image-repo }}:${{ inputs.image-tag }} image to become available..."
+          echo "Waiting for ${IMAGE} image to become available..."
           sleep 10
         done
-        export CILIUM_CLI_IMAGE_REPO=${{ inputs.image-repo }}
-        export CILIUM_CLI_IMAGE_TAG=${{ inputs.image-tag }}
-        export KUBECONFIG=${{ inputs.kubeconfig }}
-        cat ${{ github.action_path }}/.github/tools/cilium.sh | envsubst > /tmp/cilium
-        sudo install /tmp/cilium ${{ inputs.binary-dir }}/${{ inputs.binary-name }}
+        case "${KUBECONFIG_PATH}" in
+          "~/"*) KUBECONFIG_PATH="${HOME}/${KUBECONFIG_PATH#"~/"}" ;;
+          /*) ;;
+          *) KUBECONFIG_PATH="${PWD}/${KUBECONFIG_PATH}" ;;
+        esac
+        workdir="${RUNNER_TEMP}/cilium-cli"
+        mkdir -p "${workdir}"
+        echo "CILIUM_CLI_WORKDIR=${workdir}" >> "$GITHUB_ENV"
+        wrapper="$(mktemp)"
+        {
+          echo '#!/usr/bin/env bash'
+          printf 'CILIUM_CLI_IMAGE=%q\n' "${IMAGE}"
+          printf 'CILIUM_CLI_KUBECONFIG=%q\n' "${KUBECONFIG_PATH}"
+          printf 'CILIUM_CLI_WORKDIR=%q\n' "${workdir}"
+          printf 'CILIUM_CLI_READ_ONLY_PATHS=%q\n' "${READ_ONLY_PATHS}"
+          printf 'CILIUM_CLI_OUTPUT_FILES=%q\n' "${OUTPUT_FILES}"
+          tail -n +2 "${GITHUB_ACTION_PATH}/.github/tools/cilium.sh"
+        } > "${wrapper}"
+        sudo install "${wrapper}" "${TARGET}"
+        rm -f "${wrapper}"
 
     - name: Run Cilium CLI Version
       shell: bash
