@@ -96,6 +96,19 @@
       ],
     },
     {
+      // Keep Kind workflows on Ubuntu 24.04; the multi-cluster job is not reliable on 26.04.
+      matchManagers: [
+        'github-actions',
+      ],
+      matchPackageNames: [
+        'ubuntu',
+      ],
+      matchFileNames: [
+        '.github/workflows/kind.yaml',
+      ],
+      allowedVersions: '24.04',
+    },
+    {
       // Keep kind node images on the Kubernetes minor supported by the current Cilium release.
       // Bump this upper bound when updating the Cilium test version to a release supporting a newer minor.
       matchPackageNames: [
