@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Cleanup Disk space in runner
-        uses: cilium/cilium/.github/actions/disk-cleanup@150121410c147fad575ac5dcbce6de923be69042 # v1.20.5
+        uses: cilium/cilium/.github/actions/disk-cleanup@377d3a6afa357478bf7cabc31ffd86cbc68dab3b # v1.20.6
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
