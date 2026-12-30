@@ -11,6 +11,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # kludge: Cilium v1.20.6 fails CI due using an Envoy that does not work with one.one.one.one's P-384 certificate.
+  # remove this once Cilium v1.20.7 is released and has been picked up by Renovate
+  # fix PR for full details:  https://github.com/cilium/proxy/pull/2212
+  cilium_envoy_image: quay.io/cilium/cilium-envoy:v1.39.6-1798030650-7e137f9073d22514d9eae45fde868fc9830f74e1@sha256:48e77b1c043c209b93b863db3191396adbfd21ca72d2569a8866d40d074aadb2
+
   # renovate: datasource=github-releases depName=kubernetes-sigs/kind
   kind_version: v0.33.0
   kind_config: .github/kind-config.yaml
@@ -54,6 +59,7 @@ jobs:
         run: |
           cilium install \
             --version=${{ env.cilium_version }} \
+            --set envoy.image.override=${{ env.cilium_envoy_image }} \
             --nodes-without-cilium \
             --wait=false \
             --set bpf.monitorAggregation=none \
@@ -115,6 +121,7 @@ jobs:
             --from-literal=keys="3+ rfc4106(gcm(aes)) $(echo $(dd if=/dev/urandom count=20 bs=1 2> /dev/null | xxd -p -c 64)) 128"
           cilium install \
           --version=${{ env.cilium_version}} \
+          --set envoy.image.override=${{ env.cilium_envoy_image }} \
           --nodes-without-cilium \
           --set encryption.enabled=true \
           --set encryption.type=ipsec \
@@ -208,6 +215,7 @@ jobs:
         run: |
           cilium install --context $CLUSTER1 \
             --version=${{ env.cilium_version }} \
+            --set envoy.image.override=${{ env.cilium_envoy_image }} \
             --wait=true \
             --set bpf.monitorAggregation=none \
             --set cni.chainingMode=portmap \
@@ -227,6 +235,7 @@ jobs:
         run: |
           cilium install --context $CLUSTER2 \
             --version=${{ env.cilium_version }} \
+            --set envoy.image.override=${{ env.cilium_envoy_image }} \
             --wait=true \
             --set bpf.monitorAggregation=none \
             --set cni.chainingMode=portmap \
